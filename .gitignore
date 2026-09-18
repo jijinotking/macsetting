@@ -1,0 +1,18 @@
+# 采集与备份产物，含真实机器配置与账号痕迹，绝对不要提交
+snapshots/
+backups/
+scripts/snapshots/
+scripts/backups/
+
+# 本机屏幕标识配置
+display.conf
+
+# plist 与备份文件
+*.plist
+*.bak-*
+
+# 日志
+*.log
+
+# macOS
+.DS_Store

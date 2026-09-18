@@ -1,0 +1,24 @@
+# display.conf.example
+# 复制为 display.conf 后填入本机实际值。display.conf 已被 .gitignore 排除，
+# 因为屏幕 UUID 属于硬件标识。
+#
+# 取值方法：运行 ./scripts/02-apply-display.sh --list，
+# 或直接 ~/bin/displayplacer list，输出里的 Persistent screen id 就是 UUID，
+# Serial screen id 是备用标识（UUID 在某些换机场景下会变，serial 相对稳定）。
+#
+# 每块屏一条 DISPLAY_N 变量，值就是 displayplacer 的参数串，
+# 可以直接从 displayplacer list 结尾给出的那条推荐命令里剪贴。
+
+# 内建屏：1352x845 HiDPI @120Hz，作为主屏放在原点
+DISPLAY_1="id:<INTERNAL_DISPLAY_UUID> res:1352x845 hz:120 color_depth:8 enabled:true scaling:on origin:(0,0) degree:0"
+
+# 外接屏：1600x900 HiDPI @60Hz，摆在内建屏左上方
+# 注意 origin 为负值表示在主屏的左侧/上方，坐标以主屏左上角为原点
+DISPLAY_2="id:<EXTERNAL_DISPLAY_UUID> res:1600x900 hz:60 color_depth:8 enabled:true scaling:on origin:(-577,-900) degree:0"
+
+# 备用标识，UUID 失效时脚本会自动改用这一组重试。留空则不重试。
+DISPLAY_1_FALLBACK="id:<INTERNAL_DISPLAY_SERIAL> res:1352x845 hz:120 color_depth:8 enabled:true scaling:on origin:(0,0) degree:0"
+DISPLAY_2_FALLBACK="id:<EXTERNAL_DISPLAY_SERIAL> res:1600x900 hz:60 color_depth:8 enabled:true scaling:on origin:(-577,-900) degree:0"
+
+# 登录时执行需要等显示器就绪，单位秒。手动执行可用 SKIP_WAIT=1 跳过。
+WAIT_SECONDS=5

@@ -1,0 +1,73 @@
+#!/bin/bash
+# 01-backup.sh
+# 备份关键设置文件到 ./backups/<时间戳>/，只做复制，不修改任何原文件。
+# 换机或重装前在旧机器上执行一次，把整个 backups 目录带走。
+
+set -uo pipefail
+
+TS="$(date +%Y%m%d-%H%M%S)"
+BASE="$(cd "$(dirname "$0")" && pwd)/backups/$TS"
+mkdir -p "$BASE/prefs" "$BASE/appsupport" "$BASE/launchagents" "$BASE/bin" "$BASE/shell"
+
+echo "备份到 $BASE"
+
+copy() {
+  # copy <源> <目标目录>
+  if [ -e "$1" ]; then
+    cp -R "$1" "$2/" 2>/dev/null && echo "  ok   $1" || echo "  FAIL $1"
+  else
+    echo "  skip $1（不存在）"
+  fi
+}
+
+echo "[1/5] 系统偏好 plist"
+for d in \
+  "$HOME/Library/Preferences/.GlobalPreferences.plist" \
+  "$HOME/Library/Preferences/com.apple.symbolichotkeys.plist" \
+  "$HOME/Library/Preferences/com.apple.dock.plist" \
+  "$HOME/Library/Preferences/com.apple.finder.plist" \
+  "$HOME/Library/Preferences/com.apple.screencapture.plist" \
+  "$HOME/Library/Preferences/com.apple.HIToolbox.plist" \
+  "$HOME/Library/Preferences/com.apple.AppleMultitouchTrackpad.plist" \
+  "$HOME/Library/Preferences/com.apple.driver.AppleBluetoothMultitouch.trackpad.plist" \
+  "$HOME/Library/Preferences/com.apple.driver.AppleBluetoothMultitouch.mouse.plist" \
+  "$HOME/Library/Preferences/com.apple.universalaccess.plist" \
+  "$HOME/Library/Preferences/com.apple.menuextra.clock.plist" \
+  "$HOME/Library/Preferences/ByHost" ; do
+  copy "$d" "$BASE/prefs"
+done
+
+echo "[2/5] 第三方工具 plist"
+for d in \
+  "$HOME/Library/Preferences/pro.betterdisplay.BetterDisplay.plist" \
+  "$HOME/Library/Preferences/com.nuebling.mac-mouse-fix.plist" \
+  "$HOME/Library/Preferences/com.nuebling.mac-mouse-fix.helper.plist" \
+  "$HOME/Library/Preferences/com.Snipaste.plist" \
+  "$HOME/Library/Preferences/org.yuanli.utools.plist" \
+  "$HOME/Library/Preferences/org.pqrs.Karabiner-Elements.Settings.plist" \
+  "$HOME/Library/Preferences/com.googlecode.iterm2.plist" ; do
+  copy "$d" "$BASE/prefs"
+done
+
+echo "[3/5] 应用配置目录"
+copy "$HOME/.config/karabiner" "$BASE/appsupport"
+copy "$HOME/Library/Application Support/com.nuebling.mac-mouse-fix/config.plist" "$BASE/appsupport"
+
+echo "[4/5] 开机项与自建脚本"
+copy "$HOME/Library/LaunchAgents" "$BASE/launchagents"
+copy "$HOME/bin/displayplacer" "$BASE/bin"
+# ~/bin 下若还有其他自建脚本，在这里逐条加，例如：
+# copy "$HOME/bin/your-script.sh" "$BASE/bin"
+
+echo "[5/5] Shell 配置与软件清单"
+copy "$HOME/.zshrc" "$BASE/shell"
+copy "$HOME/.zprofile" "$BASE/shell"
+/opt/homebrew/bin/brew leaves > "$BASE/brew-leaves.txt" 2>/dev/null || true
+/opt/homebrew/bin/brew list --formula > "$BASE/brew-formula.txt" 2>/dev/null || true
+/opt/homebrew/bin/brew list --cask > "$BASE/brew-cask.txt" 2>/dev/null || true
+ls -1 "$HOME/.vscode/extensions" 2>/dev/null | grep -v extensions.json > "$BASE/vscode-extensions.txt" || true
+ls -1 /Applications > "$BASE/applications.txt" 2>/dev/null || true
+
+echo
+echo "备份完成：$BASE"
+du -sh "$BASE" 2>/dev/null
