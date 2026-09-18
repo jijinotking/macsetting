@@ -102,7 +102,44 @@ defaults -currentHost read -g  > "$OUT/globalprefs-currenthost.txt" 2>&1
   ls -1 /Library/LaunchAgents 2>/dev/null
   echo "=== /Library/LaunchDaemons ==="
   ls -1 /Library/LaunchDaemons 2>/dev/null
+  echo "=== 已激活的系统扩展（含 DriverKit 与网络扩展）==="
+  systemextensionsctl list 2>/dev/null
 } > "$OUT/startup.txt" 2>&1
+
+# 易漏项：不在 defaults 体系里、或不在 ~/Library 下的配置
+{
+  echo "=== 家目录根层的点目录与点文件 ==="
+  echo "（配置与数据混在一起，备份时只取配置，跳过 .cache/.npm/.ollama 这类数据与缓存）"
+  ls -1d "$HOME"/.[a-zA-Z]* 2>/dev/null | while read -r p; do
+    printf "%-8s %s\n" "$(du -sh "$p" 2>/dev/null | cut -f1)" "$(basename "$p")"
+  done | sort -k2
+  echo
+  echo "=== ~/.config 下的工具配置 ==="
+  ls -1 "$HOME/.config" 2>/dev/null
+  echo
+  echo "=== Shell 配置文件（四个位置都要查，不止 .zshrc）==="
+  for f in "$HOME/.zshenv" "$HOME/.zprofile" "$HOME/.zshrc" "$HOME/.profile" "$HOME/.zlogin"; do
+    [ -f "$f" ] && echo "--- $f ---" && cat "$f"
+  done
+  echo
+  echo "=== git 全局配置 ==="
+  cat "$HOME/.gitconfig" 2>/dev/null
+  echo "--- 全局 hooks（core.hooksPath 指向的目录）---"
+  ls -1 "$HOME/.git-hooks" 2>/dev/null
+  echo
+  echo "=== 自装字体 ==="
+  ls -1 "$HOME/Library/Fonts" 2>/dev/null
+  echo
+  echo "=== 电源与睡眠（不在 defaults 里，只能用 pmset 读）==="
+  pmset -g custom 2>/dev/null
+  echo
+  echo "=== 打印机 ==="
+  lpstat -p 2>/dev/null
+  echo
+  echo "=== 默认应用关联条目数（LaunchServices）==="
+  plutil -p "$HOME/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist" 2>/dev/null \
+    | grep -cE "LSHandlerContentType|LSHandlerURLScheme"
+} > "$OUT/easy-to-miss.txt" 2>&1
 
 echo "完成。文件列表："
 ls -1 "$OUT"

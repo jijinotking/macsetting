@@ -372,3 +372,88 @@ Chrome 扩展在当前权限下无法枚举 `~/Library/Application Support/Googl
 ### 脚本无法覆盖的部分
 
 隐私权限授权（辅助功能、输入监控、屏幕录制）、Karabiner 的 DriverKit 系统扩展批准、BetterDisplay 的授权码、登录 Apple ID 与 iCloud、Chrome 扩展、系统字体尺寸、输入法添加、以及企业管控类客户端的重新注册，全部只能手工处理。这份清单本身也是交付物的一部分，比脚本更值得先写下来。
+
+---
+
+## 九、容易整批漏掉的设置
+
+第一轮盘点按「`defaults` 域 + `~/Library` 目录」的思路扫描，结果漏掉了一整批设置。它们的共同特征是不在 `defaults` 体系内，或者不在 `~/Library` 下。这一节把它们单列出来，作为盘点时的补充检查项。
+
+### 9.1 Shell 配置有四个位置
+
+只看 `~/.zshrc` 会漏掉 PATH 设置。完整清单是 `~/.zshenv`（每次调用 zsh 都读，常被用来设 PATH）、`~/.zprofile`（登录 shell）、`~/.zshrc`（交互式 shell）、`~/.profile`（非 zsh 场景的兜底）。四个都要看，并且它们之间常有重复的 PATH 写入，迁移时值得去重。
+
+### 9.2 git 全局配置与全局 hooks
+
+`~/.gitconfig` 里除了 `user.name` / `user.email`，要特别注意 `core.hooksPath`。它指向一个全局 hooks 目录，对本机所有仓库生效，很容易被忽略：
+
+```bash
+git config --global core.hooksPath          # 看是否设了全局 hooks
+ls -1 "$(git config --global core.hooksPath)"
+```
+
+托管环境或企业设备上，这个目录里可能部署着统一的 `pre-commit` / `pre-push`。读一遍它们的内容是有必要的，因为 `pre-push` 完全有能力把远端地址上报给外部程序，或在特定条件下以非零退出码直接阻止推送。这类 hook 通常还会把调用转发给仓库本地的同名 hook，所以不会覆盖项目自己的配置，存在感很低。
+
+企业设备上用 git 前，建议先确认这一项。
+
+另外一个实践要点：如果全局 `user.email` 是工作邮箱，推送个人仓库前要在仓库内用 `git config user.email` 覆盖，否则工作邮箱会永久留在公开提交历史里。
+
+### 9.3 系统扩展
+
+```bash
+systemextensionsctl list
+```
+
+DriverKit 与网络扩展都在这里。改键工具依赖的虚拟 HID 驱动属于 DriverKit 类，不批准则改键完全不生效。系统扩展无法脚本恢复，必须在「系统设置 → 通用 → 登录项与扩展」逐个批准，批准后通常需要重启。
+
+### 9.4 电源与睡眠
+
+这组设置只能用 `pmset` 读写，完全不在 `defaults` 体系内，是最容易整批漏掉的一类：
+
+```bash
+pmset -g custom
+```
+
+接电源与电池两套参数独立。常见的自定义项有 `displaysleep`（显示器休眠分钟数，0 为永不）、`sleep`（系统睡眠，0 为永不）、`powermode`（0 普通 / 2 高功率）、`lessbright`、`womp`（网络唤醒）、`disksleep`、`powernap`、`hibernatemode`。
+
+恢复需要 `sudo pmset -c displaysleep 0 sleep 0` 这类命令，带管理员权限，所以脚本只做导出留档，由人工对照恢复，不自动写回。
+
+### 9.5 默认应用关联
+
+`~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist` 记录所有自定义的文件类型与 URL scheme 关联，条目数可达数十条：
+
+```bash
+plutil -p ~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist \
+  | grep -cE "LSHandlerContentType|LSHandlerURLScheme"
+```
+
+内容通常分三类：开发工具自动注册的一批 URL scheme、各类工具注册的自定义 scheme、以及默认浏览器相关的几条（`com.apple.default-app.web-browser`、`http`/`https`、`public.html`）。
+
+这个 plist 可以备份，但不建议直接覆盖到新系统。里面的 handler 与具体应用版本、安装路径相关，跨机器替换容易出现关联指向失效。更稳的做法是留档参考，重装后手工重设默认浏览器等少数关键项。
+
+### 9.6 打印机与自装字体
+
+```bash
+lpstat -p                    # 打印机队列
+ls -1 ~/Library/Fonts        # 用户级自装字体
+```
+
+打印机的用户级选项在 `~/.cups/lpoptions`，队列本身需要重新添加，脚本只导出清单留档。
+
+字体容易被忽略但影响直接：用自装字体排版过的文档，在缺字体的新机器上会回退显示。`~/Library/Fonts` 整个目录已纳入备份范围，系统字体不动。
+
+### 9.7 家目录点目录的整体边界
+
+`ls -1d ~/.[a-zA-Z]*` 通常能列出几十个点目录，配置与数据混在一起，不能整体打包备份。
+
+值得备份的是承载人工设定的部分：`.gitconfig`、`.git-hooks`、四个 shell 配置、`.config`、`.vim`，以及前面提到的 `~/.appname/` 形式的第三方配置。`.ssh` 含私钥，应单独加密保管，不要放进普通备份目录。
+
+不应备份的是数据与缓存，这类目录往往体积巨大（模型权重、包管理器缓存、浏览器快照、虚拟环境动辄数 GB 到数十 GB），且都能重新生成或下载。
+
+判断标准就一条：能被重新生成或重新下载的不备份，只记录清单；承载人工设定的才备份。按体积排序看一遍很有帮助：
+
+```bash
+ls -1d ~/.[a-zA-Z]* | while read -r p; do
+  printf "%-8s %s\n" "$(du -sh "$p" 2>/dev/null | cut -f1)" "$(basename "$p")"
+done | sort -k2
+```
