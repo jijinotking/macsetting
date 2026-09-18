@@ -243,18 +243,47 @@ HID 层枚举到内建键盘触控板、一只第三方 USB 鼠标、一把第�
 
 日常截图不走系统的 Shift-Cmd-3/4/5，而是用 Snipaste。这一点决定了两件事：系统截屏设置保持默认即可，不需要迁移；而 Snipaste 一旦缺失或未授权，截图能力直接归零。
 
+这里有一个值得单独记下来的坑。Snipaste 是 Qt 应用，真实设置写在家目录的 `~/.snipaste/config.ini`，不在 `~/Library/Preferences/com.Snipaste.plist`。plist 里只有四个 macOS 通用的界面状态键（菜单栏图标位置、保存面板尺寸与展开状态、上次浏览目录的 bookmark），没有任何业务配置。只读 plist 会得出「用户没改过 Snipaste」的错误结论，而实际上快捷键可能全被改写过。
+
+定位第三方应用真实配置的通用方法：
+
+```bash
+lsof -p "$(pgrep -f Snipaste | head -1)" | grep -iE "\.ini|\.conf|\.json|Preferences"
+find ~ -maxdepth 4 -iname "*snipaste*"
+```
+
+关键是搜索范围要包含家目录根层。macOS 应用的惯例位置是 `~/Library` 下的三处（`Preferences`、`Application Support`、`Containers`），但跨平台框架写的应用经常沿用 Unix 习惯，把配置放在 `~/.appname/`，只按 macOS 惯例搜索必然漏掉。
+
+`config.ini` 的结构：
+
+| 段 | 键 | 含义 | 迁移价值 |
+| --- | --- | --- | --- |
+| General | first_run | 是否完成首次运行引导 | 无 |
+| General | start_on_boot | 开机自启 | 有 |
+| General | last_save_folder | 上次另存为目录，随使用变化 | 无 |
+| General | read_tips | 已读提示编号 | 无 |
+| Hotkey | snip | 开始截图 | 有 |
+| Hotkey | snip_and_copy | 截图并复制 | 有 |
+| Hotkey | paste | 贴图 | 有 |
+
+快捷键的值是 Qt `QKeySequence` 整数，高位为修饰键掩码，低位为 `Qt::Key` 值。每项写两个数字，第一个是主快捷键，第二个的低位常为 0、1 这类非法键值，属于未设置的副键位槽。掩码对照：Shift `0x02000000`、Control `0x04000000`、Alt `0x08000000`、Meta `0x10000000`，可按位相加，例如 `0x06000041` 即 Shift + Control + A（`0x41` = `Qt::Key_A`）。
+
+解读时有一处不能想当然：Qt 在 macOS 上默认把 `ControlModifier` 映射到 Command 键，所以配置里写 Control 的位，界面上通常显示为 Command。这层映射取决于应用有没有设置 `AA_MacDontSwapCtrlAndMeta`，从配置文件本身无法确认，最终组合应以应用自己的偏好面板为准。能确定的只是这些键位被显式改过、与默认值不同。
+
 | 项目 | 情况 |
 | --- | --- |
-| 偏好域 | `com.Snipaste`，位于 `~/Library/Preferences/com.Snipaste.plist` |
-| 域内实际内容 | 仅有菜单栏图标位置与保存面板尺寸，没有写入任何自定义快捷键 |
-| 快捷键 | 沿用 Snipaste 内置默认（截图 F1、贴图 F3 一组），未做修改，因此无需迁移快捷键配置 |
+| 真实配置 | `~/.snipaste/config.ini`，含快捷键、开机自启、上次保存目录 |
+| 偏好域 | `com.Snipaste`，仅窗口与菜单栏状态，无业务配置 |
 | 沙盒容器 | 无，`~/Library/Containers` 下没有对应目录，属于非沙盒分发版本 |
+| 截图历史 | `~/.snipaste/history/`，`.sp1` 格式，可达数十 MB，内含历史截图的实际画面 |
 | 依赖权限 | 屏幕录制（截图取像必需）、辅助功能（贴图窗口置顶与取色必需） |
-| 迁移动作 | 重装后手工授予上述两项权限即可，`01-backup.sh` 已把该 plist 纳入备份，恢复后菜单栏位置也会一并还原 |
+| 迁移动作 | 恢复 `config.ini` 并重装后手工授予上述两项权限 |
 
-Snipaste 与系统截屏不冲突：系统那套快捷键仍然可用，只是日常不走它。选择贴图（F3）这类能力是系统截屏没有的，也是保留 Snipaste 的主要原因。
+`01-backup.sh` 与 `04-restore-app-configs.sh` 已把 `config.ini` 纳入备份与恢复链路，`00-collect.sh` 也会把它打进快照。`history/` 目录故意不备份：它体积大，且内容是历史截图的真实画面，属于内容而非配置，纳入备份等于把工作内容一起复制走。这条边界在设计备份脚本时要明确划清。
 
-盘点截图工具时有个反直觉的点：`com.apple.screencapture` 域干净不代表用户没有截图习惯，恰恰可能说明截图完全由第三方工具接管。这两种情况的迁移动作完全不同，所以要把「系统截屏为默认」和「第三方工具承担截图」这两条同时写进文档。
+Snipaste 与系统截屏不冲突：系统那套快捷键仍然可用，只是日常不走它。贴图这类能力是系统截屏没有的，也是保留它的主要原因。
+
+盘点截图工具时还有个反直觉的点：`com.apple.screencapture` 域干净不代表用户没有截图习惯，恰恰可能说明截图完全由第三方工具接管。这两种情况的迁移动作完全不同，所以要把「系统截屏为默认」和「第三方工具承担截图」这两条同时写进文档。
 
 ---
 
@@ -266,7 +295,7 @@ Snipaste 与系统截屏不冲突：系统那套快捷键仍然可用，只是�
 | Mac Mouse Fix | 第三方鼠标的指针加速、滚动平滑、侧键映射 | `~/Library/Application Support/com.nuebling.mac-mouse-fix/config.plist` | 辅助功能、输入监控 |
 | Karabiner-Elements | Caps Lock 改造为纯大写锁定 | `~/.config/karabiner/karabiner.json` | 输入监控 + DriverKit 系统扩展 |
 | Karabiner-EventViewer | 键位调试，查看原始键码 | 同上套件 | 输入监控 |
-| Snipaste | 截图与贴图 | `~/Library/Preferences/com.Snipaste.plist` | 屏幕录制、辅助功能 |
+| Snipaste | 截图与贴图 | `~/.snipaste/config.ini` 为真实配置，plist 仅窗口状态 | 屏幕录制、辅助功能 |
 | uTools | 启动器与工具箱 | `~/Library/Application Support/uTools/`（Electron 结构） | 辅助功能 |
 | displayplacer | 命令行设置多屏布局 | 独立二进制，置于 `~/bin` | 无 |
 | iTerm2 | 终端，Option+Space 呼出 | `~/Library/Preferences/com.googlecode.iterm2.plist` | 完全磁盘访问（按需） |

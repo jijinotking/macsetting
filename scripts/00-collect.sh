@@ -74,8 +74,10 @@ defaults -currentHost read -g  > "$OUT/globalprefs-currenthost.txt" 2>&1
   plutil -p "$HOME/Library/Application Support/com.nuebling.mac-mouse-fix/config.plist" 2>/dev/null
   echo "=== Karabiner ==="
   cat "$HOME/.config/karabiner/karabiner.json" 2>/dev/null
-  echo "=== Snipaste ==="
+  echo "=== Snipaste plist（只有窗口状态）==="
   defaults read com.Snipaste 2>/dev/null
+  echo "=== Snipaste config.ini（快捷键等真实设置）==="
+  cat "$HOME/.snipaste/config.ini" 2>/dev/null
 } > "$OUT/apps-config.txt" 2>&1
 
 # 软件与扩展清单

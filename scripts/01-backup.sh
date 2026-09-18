@@ -52,6 +52,10 @@ done
 echo "[3/5] 应用配置目录"
 copy "$HOME/.config/karabiner" "$BASE/appsupport"
 copy "$HOME/Library/Application Support/com.nuebling.mac-mouse-fix/config.plist" "$BASE/appsupport"
+# Snipaste 的真实设置不在 ~/Library/Preferences 的 plist 里，而在 ~/.snipaste/config.ini
+# 只备份 config.ini。同目录下的 history/ 是截图历史（图片内容 + 数十 MB），故意不备份
+mkdir -p "$BASE/appsupport/snipaste"
+copy "$HOME/.snipaste/config.ini" "$BASE/appsupport/snipaste"
 
 echo "[4/5] 开机项与自建脚本"
 copy "$HOME/Library/LaunchAgents" "$BASE/launchagents"

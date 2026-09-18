@@ -63,6 +63,8 @@ restore_file "$SRC/prefs/pro.betterdisplay.BetterDisplay.plist" \
              "$HOME/Library/Preferences/pro.betterdisplay.BetterDisplay.plist"
 restore_file "$SRC/prefs/com.Snipaste.plist" \
              "$HOME/Library/Preferences/com.Snipaste.plist"
+# Snipaste 的快捷键、开机自启、上次保存目录都在这个 ini 里，plist 只有窗口状态
+restore_file "$SRC/appsupport/snipaste/config.ini" "$HOME/.snipaste/config.ini"
 restore_file "$SRC/prefs/org.yuanli.utools.plist" \
              "$HOME/Library/Preferences/org.yuanli.utools.plist"
 restore_file "$SRC/prefs/com.googlecode.iterm2.plist" \
