@@ -4,6 +4,16 @@ backups/
 scripts/snapshots/
 scripts/backups/
 
+# 字体文件：可能是企业内部授权字体或商业授权字体，一律不入库
+fonts/
+*.ttf
+*.ttc
+*.otf
+*.woff
+*.woff2
+*.dfont
+*.suit
+
 # 本机屏幕标识配置
 display.conf
 

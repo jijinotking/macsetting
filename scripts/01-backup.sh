@@ -75,10 +75,21 @@ copy "$HOME/.git-hooks" "$BASE/shell"
 # 命令行工具的点配置
 copy "$HOME/.config/htop" "$BASE/shell"
 copy "$HOME/.vim" "$BASE/shell"
-# 自装字体：只备份用户级字体，系统字体不动
-mkdir -p "$BASE/fonts"
+# 自装字体：默认只导出文件名清单，不复制字体本体。
+# 原因：用户字体目录里常有企业内部授权字体或商业授权字体，不应随备份目录外流
+#（备份目录可能被提交到仓库、同步到网盘或转交他人）。
+# 确实需要连字体一起迁移时显式开启：BACKUP_FONTS=1 ./01-backup.sh
 if [ -d "$HOME/Library/Fonts" ]; then
-  cp -R "$HOME/Library/Fonts/." "$BASE/fonts/" 2>/dev/null && echo "  ok   ~/Library/Fonts" || echo "  FAIL ~/Library/Fonts"
+  ls -1 "$HOME/Library/Fonts" > "$BASE/fonts-list.txt" 2>/dev/null
+  echo "  ok   ~/Library/Fonts 清单 -> fonts-list.txt"
+  if [ "${BACKUP_FONTS:-0}" = "1" ]; then
+    mkdir -p "$BASE/fonts"
+    cp -R "$HOME/Library/Fonts/." "$BASE/fonts/" 2>/dev/null \
+      && echo "  ok   ~/Library/Fonts 字体本体（BACKUP_FONTS=1 已开启）" \
+      || echo "  FAIL ~/Library/Fonts 字体本体"
+  else
+    echo "  skip 字体本体（默认不复制。如需迁移字体：BACKUP_FONTS=1 ./01-backup.sh）"
+  fi
 fi
 # 不在 defaults 体系里的设置，导出成文本留档（恢复时手工对照，没有可靠的批量写回方式）
 pmset -g custom > "$BASE/pmset-custom.txt" 2>&1 || true
